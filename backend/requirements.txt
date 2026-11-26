@@ -5,3 +5,4 @@ redis
 pillow
 djangorestframework-simplejwt
 django-cors-headers
+google-auth[requests]

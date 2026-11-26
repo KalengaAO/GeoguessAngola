@@ -4,17 +4,21 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.tokens import default_token_generator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from django.utils.http import urlsafe_base64_decode
 from django.utils import timezone
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.permissions import AllowAny
+from django.utils.http import urlsafe_base64_decode
+from django.utils.text import slugify
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport.requests import Request as GoogleRequest
+from google.oauth2 import id_token
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework import status
-from .models import Friendship, UserProfile
+from rest_framework_simplejwt.tokens import RefreshToken
+from .models import Friendship, GoogleIdentity, UserProfile
 from game.models import GameSession, PlayerStats
 from multiplayer.models import GameRoom, MultiplayerMatch
 from quiz.models import QuizSession
@@ -27,9 +31,119 @@ from .serializers import (
     PublicPlayerSerializer,
     RegisterSerializer,
     FriendshipSerializer,
+    GoogleSignInSerializer,
 )
 
 User = get_user_model()
+
+
+def _google_username(email):
+    base = slugify(email.partition("@")[0])[:150] or "google-user"
+    candidate = base
+    suffix = 1
+    while User.objects.filter(username__iexact=candidate).exists():
+        suffix_text = str(suffix)
+        candidate = f"{base[:150 - len(suffix_text)]}{suffix_text}"
+        suffix += 1
+    return candidate
+
+
+class GoogleSignInView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = GoogleSignInSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        client_id = getattr(settings, "GOOGLE_OAUTH_CLIENT_ID", "")
+        if not client_id:
+            return Response(
+                {"detail": "Google sign-in is not configured."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        try:
+            claims = id_token.verify_oauth2_token(
+                serializer.validated_data["credential"],
+                GoogleRequest(),
+                audience=client_id,
+            )
+        except (ValueError, GoogleAuthError):
+            return Response(
+                {"detail": "The Google credential is invalid or expired."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        google_sub = claims.get("sub")
+        email = claims.get("email")
+        if (
+            not isinstance(google_sub, str)
+            or not google_sub
+            or not isinstance(email, str)
+            or not email
+            or claims.get("email_verified") is not True
+        ):
+            return Response(
+                {"detail": "Google did not provide a verified email address."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        identity = (
+            GoogleIdentity.objects
+            .select_related("user")
+            .filter(google_sub=google_sub)
+            .first()
+        )
+        if identity:
+            user = identity.user
+        else:
+            if User.objects.filter(email__iexact=email).exists():
+                return Response(
+                    {
+                        "detail": (
+                            "An account with this email already exists. "
+                            "Sign in to it before linking Google."
+                        )
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            try:
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        username=_google_username(email),
+                        email=email,
+                    )
+                    UserProfile.objects.create(user=user)
+                    GoogleIdentity.objects.create(
+                        user=user,
+                        google_sub=google_sub,
+                    )
+            except IntegrityError:
+                identity = (
+                    GoogleIdentity.objects
+                    .select_related("user")
+                    .filter(google_sub=google_sub)
+                    .first()
+                )
+                if identity is None:
+                    raise
+                user = identity.user
+
+        if not user.is_active:
+            return Response(
+                {"detail": "This account is inactive."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class RegisterView(APIView):

@@ -6,6 +6,11 @@ from .models import UserProfile
 
 User = get_user_model()
 
+
+class GoogleSignInSerializer(serializers.Serializer):
+    credential = serializers.CharField(write_only=True, trim_whitespace=True)
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True,
