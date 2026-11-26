@@ -42,7 +42,8 @@ function RegisterForm() {
         <section className="register-page">
             <div className="register">
                 <header className="register__header">
-                    <p>Junta-te à comunidade.</p>
+                    <span className="login__eyebrow">GEOGUESS <span className="text-[#ffc629]">ANGOLA</span></span>
+                    <p>Crie uma conta e junta-te à comunidade.</p>
                 </header>
 
                 <form onSubmit={handleSubmit} noValidate>

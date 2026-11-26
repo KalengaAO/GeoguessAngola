@@ -42,7 +42,7 @@ function LoginForm() {
         <div className="login-page">
             <section className="login">
                 <header className="login__header">
-                    <span className="login__eyebrow">GEOGUESS ANGOLA</span>
+                    <span className="login__eyebrow">GEOGUESS <span className="text-[#ffc629]">ANGOLA</span></span>
                     <p>Inicia sessão para continuares a explorar Angola.</p>
                 </header>
 
