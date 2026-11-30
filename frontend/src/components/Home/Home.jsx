@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Gamepad2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import Navbar from "../Navbar/Navbar";
+import Footer from "../Footer/Footer";
 import landscapes from "../../config/landscapes";
-import "./Header.css";
+import "./Home.css";
 
-function Header({ activeAuthPanel, onToggleAuth }) {
+function Home({ activeAuthPanel, onToggleAuth }) {
     const [activeIndex, setActiveIndex] = useState(0);
 
     useEffect(() => {
@@ -22,7 +23,8 @@ function Header({ activeAuthPanel, onToggleAuth }) {
     const activeLandscape = landscapes[activeIndex];
 
     return (
-        <header className="header">
+        <>
+        <main className="header">
 
             <Navbar
                 activeAuthPanel={activeAuthPanel}
@@ -64,8 +66,10 @@ function Header({ activeAuthPanel, onToggleAuth }) {
                 {activeLandscape.name}
             </div>
 
-        </header>
+        </main>
+            <Footer />
+            </>
     );
 }
 
-export default Header;
+export default Home;
