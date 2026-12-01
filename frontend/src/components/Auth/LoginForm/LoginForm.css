@@ -84,6 +84,50 @@
     font-size: 0.8rem;
 }
 
+.login__social-auth {
+    margin-top: 1.15rem;
+}
+
+.login__divider,
+.register__divider {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 1rem 0;
+    color: #A9A9A9;
+    font-size: 0.8rem;
+}
+
+.login__divider::before,
+.login__divider::after,
+.register__divider::before,
+.register__divider::after {
+    height: 1px;
+    flex: 1;
+    background: #393030;
+    content: "";
+}
+
+.login__switch,
+.register__switch {
+    margin: 1.1rem 0 0;
+    color: #A9A9A9;
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.login__switch a,
+.register__switch a {
+    color: var(--color-gold);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.login__switch a:hover,
+.register__switch a:hover {
+    text-decoration: underline;
+}
+
 .login button {
     width: 100%;
     padding: 15px;

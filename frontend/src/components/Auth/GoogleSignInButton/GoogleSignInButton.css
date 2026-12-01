@@ -1,0 +1,28 @@
+.google-sign-in {
+    width: 100%;
+}
+
+.google-sign-in__button {
+    display: flex;
+    min-height: 42px;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 4px;
+}
+
+.google-sign-in__button.is-disabled {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.google-sign-in__message {
+    margin: 0 0 0.65rem;
+    color: #A9A9A9;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    text-align: center;
+}
+
+.google-sign-in__message[role="alert"] {
+    color: #ff9a9a;
+}

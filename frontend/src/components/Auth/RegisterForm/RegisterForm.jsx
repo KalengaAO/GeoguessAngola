@@ -4,7 +4,9 @@ import { registerUser } from "../../../services/authService";
 import { useAppForm } from "../../../hooks/useAppForm";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
 import { registerSchema } from "../../../schemas/authSchemas";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import GoogleSignInButton from "../GoogleSignInButton/GoogleSignInButton";
+import useGoogleSignIn from "../../../hooks/useGoogleSignIn";
 import "./RegisterForm.css";
 
 const defaultValues = {
@@ -15,6 +17,11 @@ const defaultValues = {
 function RegisterForm() {
     const registerMutation = useMutation({ mutationFn: registerUser });
     const navigate = useNavigate();
+    const location = useLocation();
+    const {
+        signInWithGoogle,
+        isLoading: isGoogleSubmitting,
+    } = useGoogleSignIn();
 
     const { form, handleSubmit, isSubmitting, fieldError } = useAppForm({
         schema: registerSchema,
@@ -86,6 +93,17 @@ function RegisterForm() {
                         {isSubmitting ? "A criar conta..." : "Criar conta"}
                     </button>
                 </form>
+                <div className="register__social-auth">
+                    <div className="register__divider"><span>ou</span></div>
+                    <GoogleSignInButton
+                        onCredential={signInWithGoogle}
+                        disabled={isSubmitting || isGoogleSubmitting}
+                        text="signup_with"
+                    />
+                    <p className="register__switch">
+                        Já tens conta? <Link to="/login" state={location.state}>Entrar</Link>
+                    </p>
+                </div>
             </div>
         </section>
     );
