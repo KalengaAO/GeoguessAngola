@@ -23,6 +23,15 @@ export async function loginUser(credentials) {
     return response.data;
 }
 
+export async function loginWithGoogleUser(credential) {
+    const response = await api.post("/account/google/", { credential });
+    const { access, refresh } = response.data;
+
+    setAuthTokens({ access, refresh });
+
+    return response.data;
+}
+
 // Obter utilizador autenticado
 export async function getCurrentUser() {
     const response = await api.get("/account/profile/");
