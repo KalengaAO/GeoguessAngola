@@ -2,14 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
     playGameSound,
-    readSoundPreference,
-    saveSoundPreference,
     unlockGameAudio,
 } from "./gameAudio.js";
 
-test("stores the sound preference and only plays enabled cues after user interaction", (t) => {
+test("plays game sound cues after a user interaction unlocks browser audio", (t) => {
     const previousWindow = globalThis.window;
-    const storedValues = new Map();
     const oscillators = [];
 
     class FakeAudioContext {
@@ -46,14 +43,6 @@ test("stores the sound preference and only plays enabled cues after user interac
 
     globalThis.window = {
         AudioContext: FakeAudioContext,
-        localStorage: {
-            getItem(key) {
-                return storedValues.get(key) ?? null;
-            },
-            setItem(key, value) {
-                storedValues.set(key, value);
-            },
-        },
     };
 
     t.after(() => {
@@ -64,18 +53,13 @@ test("stores the sound preference and only plays enabled cues after user interac
         }
     });
 
-    assert.equal(readSoundPreference(), true);
-    saveSoundPreference(false);
-    assert.equal(readSoundPreference(), false);
-    saveSoundPreference(true);
-
-    playGameSound("selection", true);
+    playGameSound("selection");
     assert.equal(oscillators.length, 0);
 
     unlockGameAudio();
-    playGameSound("correct", true);
+    playGameSound("correct");
     assert.equal(oscillators.length, 2);
 
-    playGameSound("selection", false);
-    assert.equal(oscillators.length, 2);
+    playGameSound("selection");
+    assert.equal(oscillators.length, 3);
 });

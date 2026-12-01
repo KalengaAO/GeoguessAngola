@@ -1,5 +1,3 @@
-const SOUND_PREFERENCE_KEY = "game-sound-enabled";
-
 let audioContext;
 let audioUnlocked = false;
 
@@ -30,27 +28,6 @@ function resumeContext(context) {
     return context.resume();
 }
 
-export function readSoundPreference() {
-    if (typeof window === "undefined") return true;
-
-    try {
-        return window.localStorage.getItem(SOUND_PREFERENCE_KEY) !== "false";
-    } catch (error) {
-        console.warn("Não foi possível ler a preferência de som.", error);
-        return true;
-    }
-}
-
-export function saveSoundPreference(enabled) {
-    if (typeof window === "undefined") return;
-
-    try {
-        window.localStorage.setItem(SOUND_PREFERENCE_KEY, String(enabled));
-    } catch (error) {
-        console.warn("Não foi possível guardar a preferência de som.", error);
-    }
-}
-
 export function unlockGameAudio() {
     const context = getAudioContext();
     if (!context) return;
@@ -61,9 +38,9 @@ export function unlockGameAudio() {
     });
 }
 
-export function playGameSound(cue, enabled) {
+export function playGameSound(cue) {
     const notes = soundCues[cue];
-    if (!enabled || !audioUnlocked || !notes) return;
+    if (!audioUnlocked || !notes) return;
 
     const context = getAudioContext();
     if (!context) return;
