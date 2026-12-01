@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, BookOpenCheck, Check, X } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import SoundToggle from "../../components/SoundToggle/SoundToggle";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -12,11 +13,19 @@ import {
     submitQuizAnswer,
 } from "../../services/quizService";
 import { getApiErrorMessage } from "../../utils/apiErrors";
+import useGameEffects from "../../hooks/useGameEffects";
 import "./QuizPage.css";
 
 function QuizPage() {
     const { sessionId } = useParams();
     const navigate = useNavigate();
+    const {
+        soundEnabled,
+        toggleSound,
+        playSound,
+        unlockAudio,
+        celebrate,
+    } = useGameEffects();
     const [questionIndex, setQuestionIndex] = useState(0);
     const [selectedOption, setSelectedOption] = useState(null);
     const [answerResult, setAnswerResult] = useState(null);
@@ -68,12 +77,25 @@ function QuizPage() {
                 selectedOption
             );
             setAnswerResult(result);
-            if (result.is_correct) setScore((current) => current + 1);
+            if (result.is_correct) {
+                setScore((current) => current + 1);
+                playSound("correct");
+                celebrate("correct");
+            } else {
+                playSound("incorrect");
+            }
         } catch (error) {
             toast.error(getApiErrorMessage(error, "Não foi possível submeter a resposta."));
         } finally {
             setIsSubmitting(false);
         }
+    }
+
+    function handleOptionSelect(optionId) {
+        if (answerResult) return;
+        unlockAudio();
+        playSound("selection");
+        setSelectedOption(optionId);
     }
 
     async function handleContinue() {
@@ -152,6 +174,10 @@ function QuizPage() {
         return (
             <main className="quiz-page">
                 <Card className="quiz-page__panel quiz-page__result">
+                    <SoundToggle
+                        enabled={soundEnabled}
+                        onToggle={toggleSound}
+                    />
                     <Badge variant="gold"><BookOpenCheck size={13} /> QUIZ CONCLUÍDO</Badge>
                     <h1>Muito bem, explorador!</h1>
                     <p>
@@ -172,6 +198,10 @@ function QuizPage() {
                 <div className="quiz-page__topbar-stats">
                     <Badge variant="outline">{questionIndex + 1} / {questions.length}</Badge>
                     <Badge variant="gold">{score} acertos</Badge>
+                    <SoundToggle
+                        enabled={soundEnabled}
+                        onToggle={toggleSound}
+                    />
                 </div>
             </header>
             <div
@@ -203,7 +233,7 @@ function QuizPage() {
                                 className={`quiz-page__option${selectedOption === option.id ? " is-selected" : ""}${isCorrect ? " is-correct" : ""}${isWrong ? " is-wrong" : ""}`}
                                 key={option.id}
                                 type="button"
-                                onClick={() => !answerResult && setSelectedOption(option.id)}
+                                onClick={() => handleOptionSelect(option.id)}
                                 disabled={Boolean(answerResult)}
                             >
                                 <span className="quiz-page__option-letter">{String.fromCharCode(65 + index)}</span>

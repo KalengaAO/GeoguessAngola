@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
     Check,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import SoundToggle from "../../components/SoundToggle/SoundToggle";
 import {
     CircleMarker,
     MapContainer,
@@ -19,6 +20,7 @@ import {
     useMapEvents,
 } from "react-leaflet";
 import { useAuth } from "../../hooks/useAuth";
+import useGameEffects from "../../hooks/useGameEffects";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -52,7 +54,17 @@ function GuessMapClick({ onSelect, disabled }) {
     return null;
 }
 
-function ActiveRound({ roomCode, match, round, isHost, onRefresh }) {
+function ActiveRound({
+    roomCode,
+    match,
+    round,
+    isHost,
+    onRefresh,
+    soundEnabled,
+    toggleSound,
+    playSound,
+    unlockAudio,
+}) {
     const navigate = useNavigate();
     const matchExpired = match.seconds_remaining <= 0;
     const [selectedLocation, setSelectedLocation] = useState(null);
@@ -60,6 +72,34 @@ function ActiveRound({ roomCode, match, round, isHost, onRefresh }) {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isAdvancing, setIsAdvancing] = useState(false);
     const [isLeaving, setIsLeaving] = useState(false);
+    const lastCountdownBeepRef = useRef(null);
+
+    const handleLocationSelect = useCallback(
+        (location) => {
+            unlockAudio();
+            setSelectedLocation(location);
+        },
+        [unlockAudio]
+    );
+
+    useEffect(() => {
+        if (
+            round.status !== "active" ||
+            !Number.isFinite(match.seconds_remaining) ||
+            match.seconds_remaining > 10
+        ) {
+            lastCountdownBeepRef.current = null;
+            return;
+        }
+
+        if (match.seconds_remaining < 0) return;
+
+        const cueKey = `${round.id}:${match.seconds_remaining}`;
+        if (lastCountdownBeepRef.current === cueKey) return;
+
+        lastCountdownBeepRef.current = cueKey;
+        playSound("countdown");
+    }, [match.seconds_remaining, playSound, round.id, round.status]);
 
     async function handleSubmitGuess() {
         if (!round || !selectedLocation || isSubmitting) return;
@@ -130,6 +170,10 @@ function ActiveRound({ roomCode, match, round, isHost, onRefresh }) {
                         )}
                         {isLeaving ? "A sair..." : "Sair da partida"}
                     </Button>
+                    <SoundToggle
+                        enabled={soundEnabled}
+                        onToggle={toggleSound}
+                    />
                 </div>
             </header>
 
@@ -175,7 +219,7 @@ function ActiveRound({ roomCode, match, round, isHost, onRefresh }) {
                                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                             />
                             <GuessMapClick
-                                onSelect={setSelectedLocation}
+                                onSelect={handleLocationSelect}
                                 disabled={
                                     Boolean(guessResult) ||
                                     isSubmitting ||
@@ -235,8 +279,16 @@ function ActiveRound({ roomCode, match, round, isHost, onRefresh }) {
 function MultiplayerPage() {
     const { roomCode } = useParams();
     const { user } = useAuth();
+    const {
+        soundEnabled,
+        toggleSound,
+        playSound,
+        unlockAudio,
+        celebrate,
+    } = useGameEffects();
     const [clockNow, setClockNow] = useState(() => Date.now());
     const expiryRefreshRef = useRef(null);
+    const celebratedMatchRef = useRef(null);
     const matchQuery = useQuery({
         queryKey: ["multiplayer", "match", roomCode],
         queryFn: ({ signal }) => getMultiplayerMatch(roomCode, { signal }),
@@ -301,6 +353,30 @@ function MultiplayerPage() {
         retry: false,
     });
 
+    useEffect(() => {
+        const results = resultsQuery.data?.results ?? [];
+        if (
+            !isCompleted ||
+            !match?.id ||
+            !user?.username ||
+            celebratedMatchRef.current === match.id ||
+            !results.some(
+                (entry) => entry.username === user.username && entry.rank === 1
+            )
+        ) {
+            return;
+        }
+
+        celebratedMatchRef.current = match.id;
+        celebrate("winner");
+    }, [
+        celebrate,
+        isCompleted,
+        match?.id,
+        resultsQuery.data,
+        user?.username,
+    ]);
+
     if (matchQuery.isLoading) {
         return <main className="multiplayer-page"><p role="status">A ligar à partida...</p></main>;
     }
@@ -323,6 +399,10 @@ function MultiplayerPage() {
             <main className="multiplayer-page">
                 <header className="multiplayer-page__topbar">
                     <Badge variant="gold"><Trophy size={13} /> RESULTADOS</Badge>
+                    <SoundToggle
+                        enabled={soundEnabled}
+                        onToggle={toggleSound}
+                    />
                 </header>
                 <Card className="multiplayer-page__results">
                     <h1>Partida concluída</h1>
@@ -366,6 +446,10 @@ function MultiplayerPage() {
             round={round}
             isHost={isHost}
             onRefresh={matchQuery.refetch}
+            soundEnabled={soundEnabled}
+            toggleSound={toggleSound}
+            playSound={playSound}
+            unlockAudio={unlockAudio}
         />
     );
 }

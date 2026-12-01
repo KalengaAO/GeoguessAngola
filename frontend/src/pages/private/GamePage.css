@@ -475,6 +475,12 @@
     color: var(--color-gold);
 }
 
+.game-page__summary-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.75rem;
+}
+
 /* ---------- Responsivo ---------- */
 
 @media (max-width: 900px) {

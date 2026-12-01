@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
     CircleMarker,
     MapContainer,
@@ -11,6 +11,7 @@ import {
 import { LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import SoundToggle from "../../components/SoundToggle/SoundToggle";
 import useGameSession from "../../hooks/useGameSession";
 import { abandonGame } from "../../services/gameService";
 import { getApiErrorMessage } from "../../utils/apiErrors";
@@ -75,10 +76,21 @@ function GamePage() {
         advanceFailed,
         isFinished,
         isLastRound,
+        soundEnabled,
+        toggleSound,
+        unlockAudio,
         setSelectedLocation,
         submitGuess,
         goToNextRound,
     } = useGameSession(sessionId);
+
+    const handleLocationSelect = useCallback(
+        (location) => {
+            unlockAudio();
+            setSelectedLocation(location);
+        },
+        [setSelectedLocation, unlockAudio]
+    );
 
     async function handleAbandon() {
         if (
@@ -136,6 +148,12 @@ function GamePage() {
         return (
             <main className="game-page">
                 <section className="game-page__summary">
+                    <div className="game-page__summary-actions">
+                        <SoundToggle
+                            enabled={soundEnabled}
+                            onToggle={toggleSound}
+                        />
+                    </div>
                     <p className="game-page__eyebrow">JORNADA CONCLUÍDA</p>
                     <h1>Partida concluída!</h1>
                     <p className="game-page__summary-total">
@@ -185,6 +203,10 @@ function GamePage() {
                         <LogOut size={16} aria-hidden="true" />
                         {isAbandoning ? "A abandonar..." : "Abandonar partida"}
                     </button>
+                    <SoundToggle
+                        enabled={soundEnabled}
+                        onToggle={toggleSound}
+                    />
                     <div className="game-page__round-info">
                         <span>Ronda {round.number} de {totalRounds}</span>
                         <span className="game-page__score">
@@ -245,7 +267,7 @@ function GamePage() {
                                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                             />
                             <MapClickHandler
-                                onLocationSelect={setSelectedLocation}
+                                onLocationSelect={handleLocationSelect}
                                 disabled={
                                     Boolean(roundResult) ||
                                     isSubmitting ||
@@ -312,13 +334,13 @@ function GamePage() {
                         </MapContainer>
                     </div>
 
-                    {selectedLocation && (
+                    {/* {selectedLocation && (
                         <div className="game-page__selection">
                             <span>Localização seleccionada</span>
                             <p>Latitude: {selectedLocation.latitude.toFixed(6)}</p>
                             <p>Longitude: {selectedLocation.longitude.toFixed(6)}</p>
                         </div>
-                    )}
+                    )} */}
 
                     {roundResult && (
                         <div className="game-page__result">
