@@ -13,6 +13,7 @@ import {
 import {
     getRoomInvitations,
     respondToRoomInvitation,
+    dismissRoomInvitation,
 } from "../../services/multiplayerService";
 import { getApiErrorMessage } from "../../utils/apiErrors";
 import { socialQueryKeys } from "../../utils/queryKeys";
@@ -70,6 +71,12 @@ function InviteNotifications() {
 
     const friendRequests = friendRequestsQuery.data ?? [];
     const roomInvitations = roomInvitationsQuery.data ?? [];
+    const receivedFriendRequests = friendRequests.filter(
+        (request) => request.direction === "received"
+    );
+    const receivedRoomInvitations = roomInvitations.filter(
+        (invitation) => invitation.direction === "received"
+    );
     const receivedInvitations = getReceivedInvitations(
         friendRequests,
         roomInvitations
@@ -164,6 +171,22 @@ function InviteNotifications() {
         });
     }
 
+    function handleClearNotifications() {
+        return runAction(async () => {
+            await Promise.all(
+                [
+                    ...receivedFriendRequests.map((request) =>
+                        respondToFriendRequest(request.id, "dismiss")
+                    ),
+                    ...receivedRoomInvitations.map((invitation) =>
+                        dismissRoomInvitation(invitation.id)
+                    ),
+                ]
+            );
+            toast.success("Notificações limpas.");
+        });
+    }
+
     const hasPendingInvitations = receivedInvitations.length > 0;
     const isLoading =
         friendRequestsQuery.isLoading || roomInvitationsQuery.isLoading;
@@ -216,14 +239,25 @@ function InviteNotifications() {
                             sala.
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        className="friends-invites-dialog__close"
-                        aria-label="Fechar notificações"
-                        onClick={() => setIsOpen(false)}
-                    >
-                        <X size={19} />
-                    </button>
+                    <div className="friends-invites-dialog__header-actions">
+                        <button
+                            type="button"
+                            className="friends-invites-dialog__clear"
+                            aria-label="Limpar notificações"
+                            disabled={isBusy || !hasPendingInvitations}
+                            onClick={handleClearNotifications}
+                        >
+                            Limpar
+                        </button>
+                        <button
+                            type="button"
+                            className="friends-invites-dialog__close"
+                            aria-label="Fechar notificações"
+                            onClick={() => setIsOpen(false)}
+                        >
+                            <X size={19} />
+                        </button>
+                    </div>
                 </header>
                 <div className="friends-invites-dialog__content">
                     {hasError && (
@@ -235,69 +269,54 @@ function InviteNotifications() {
                         <p role="status">A carregar notificações...</p>
                     ) : (
                         <>
-                            {friendRequests.some(
-                                (request) => request.direction === "received"
-                            ) && (
+                            {receivedFriendRequests.length > 0 && (
                                 <section className="friends-invites-dialog__section">
                                     <h3>Pedidos de amizade</h3>
-                                    {friendRequests
-                                        .filter(
-                                            (request) =>
-                                                request.direction === "received"
-                                        )
-                                        .map((request) => (
-                                            <div
-                                                className="friends-invites-dialog__row"
-                                                key={request.id}
-                                            >
-                                                <span>
-                                                    Pedido de amizade de{" "}
-                                                    <strong>
-                                                        {request.username}
-                                                    </strong>
-                                                </span>
-                                                <div>
-                                                    <Button
-                                                        onClick={() =>
-                                                            handleFriendAction(
-                                                                request.id,
-                                                                "accept"
-                                                            )
-                                                        }
-                                                        disabled={isBusy}
-                                                    >
-                                                        Aceitar
-                                                    </Button>
-                                                    <Button
-                                                        variant="outline"
-                                                        onClick={() =>
-                                                            handleFriendAction(
-                                                                request.id,
-                                                                "reject"
-                                                            )
-                                                        }
-                                                        disabled={isBusy}
-                                                    >
-                                                        Recusar
-                                                    </Button>
-                                                </div>
+                                    {receivedFriendRequests.map((request) => (
+                                        <div
+                                            className="friends-invites-dialog__row"
+                                            key={request.id}
+                                        >
+                                            <span>
+                                                Pedido de amizade de{" "}
+                                                <strong>
+                                                    {request.username}
+                                                </strong>
+                                            </span>
+                                            <div>
+                                                <Button
+                                                    onClick={() =>
+                                                        handleFriendAction(
+                                                            request.id,
+                                                            "accept"
+                                                        )
+                                                    }
+                                                    disabled={isBusy}
+                                                >
+                                                    Aceitar
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        handleFriendAction(
+                                                            request.id,
+                                                            "reject"
+                                                        )
+                                                    }
+                                                    disabled={isBusy}
+                                                >
+                                                    Recusar
+                                                </Button>
                                             </div>
-                                        ))}
+                                        </div>
+                                    ))}
                                 </section>
                             )}
-                            {roomInvitations.some(
-                                (invitation) =>
-                                    invitation.direction === "received"
-                            ) && (
+                            {receivedRoomInvitations.length > 0 && (
                                 <section className="friends-invites-dialog__section">
                                     <h3>Convites de sala</h3>
-                                    {roomInvitations
-                                        .filter(
-                                            (invitation) =>
-                                                invitation.direction ===
-                                                "received"
-                                        )
-                                        .map((invitation) => (
+                                    {receivedRoomInvitations.map(
+                                        (invitation) => (
                                             <div
                                                 className="friends-invites-dialog__row"
                                                 key={invitation.id}
@@ -333,7 +352,8 @@ function InviteNotifications() {
                                                     </Button>
                                                 </div>
                                             </div>
-                                        ))}
+                                        )
+                                    )}
                                 </section>
                             )}
                             {!hasPendingInvitations && !hasError && (

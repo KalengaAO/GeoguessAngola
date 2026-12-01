@@ -384,6 +384,12 @@ def respond_room_invitation(user, invitation_id, action):
     if invitation.status != RoomInvitation.Status.PENDING:
         raise ValueError("Este convite já foi respondido.")
 
+    if action == "dismiss":
+        invitation.status = RoomInvitation.Status.DISMISSED
+        invitation.responded_at = timezone.now()
+        invitation.save(update_fields=["status", "responded_at"])
+        return invitation
+
     if invitation.room.status != GameRoom.Status.WAITING:
         invitation.status = RoomInvitation.Status.EXPIRED
         invitation.responded_at = timezone.now()

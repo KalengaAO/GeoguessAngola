@@ -473,6 +473,8 @@ class FriendActionView(APIView):
             friendship.status = Friendship.Status.REJECTED
         elif action == "cancel":
             friendship.status = Friendship.Status.CANCELLED
+        elif action == "dismiss":
+            friendship.status = Friendship.Status.DISMISSED
         else:
             return Response(
                 {"detail": "Acção inválida."},
