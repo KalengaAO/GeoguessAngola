@@ -1,5 +1,5 @@
 
-import { Navigate, Route, Routes } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import HomePage from "../pages/public/HomePage";
 import LegalPage from "../pages/public/LegalPage";
@@ -16,74 +16,80 @@ import MultiplayerPage from "../pages/private/MultiplayerPage";
 
 import PrivateRoute from "./PrivateRoute";
 import PublicRoute from "./PublicRoute";
+import RouteProviders from "./RouteProviders";
 
-function Router() {
-    return (
-        <Routes>
-            {/* Public routes */}
-            <Route
-                path="/"
-                element={
+const router = createBrowserRouter([
+    {
+        element: <RouteProviders />,
+        children: [
+            {
+                path: "/",
+                element: (
                     <PublicRoute>
                         <HomePage />
                     </PublicRoute>
-                }
-            />
-
-            <Route
-                path="/login"
-                element={
+                ),
+            },
+            {
+                path: "/login",
+                element: (
                     <PublicRoute>
                         <HomePage />
                     </PublicRoute>
-                }
-            />
-
-            <Route
-                path="/register"
-                element={
+                ),
+            },
+            {
+                path: "/register",
+                element: (
                     <PublicRoute>
                         <HomePage />
                     </PublicRoute>
-                }
-            />
+                ),
+            },
+            {
+                path: "/privacy-policy",
+                element: <LegalPage documentType="privacy" />,
+            },
+            {
+                path: "/terms-of-service",
+                element: <LegalPage documentType="terms" />,
+            },
+            {
+                element: <PrivateRoute />,
+                children: [
+                    {
+                        element: <AuthenticatedLayout />,
+                        children: [
+                            {
+                                path: "/dashboard",
+                                element: <Navigate to="/games" replace />,
+                            },
+                            { path: "/games", element: <GamesPage /> },
+                            {
+                                path: "/leaderboard",
+                                element: <LeaderboardPage />,
+                            },
+                            { path: "/settings", element: <SettingsPage /> },
+                            { path: "/profile", element: <ProfilePage /> },
+                            {
+                                path: "/game/:sessionId",
+                                element: <GamePage />,
+                            },
+                            {
+                                path: "/quiz/:sessionId",
+                                element: <QuizPage />,
+                            },
+                            {
+                                path: "/multiplayer/:roomCode",
+                                element: <MultiplayerPage />,
+                            },
+                        ],
+                    },
+                ],
+            },
+            { path: "*", element: <NotFoundPage /> },
+        ],
+    },
+]);
 
-            <Route
-                path="/privacy-policy"
-                element={<LegalPage documentType="privacy" />}
-            />
-            <Route
-                path="/terms-of-service"
-                element={<LegalPage documentType="terms" />}
-            />
-
-            {/* Private routes */}
-            <Route element={<PrivateRoute />}>
-                <Route element={<AuthenticatedLayout />}>
-                    <Route
-                        path="/dashboard"
-                        element={<Navigate to="/games" replace />}
-                    />
-                    <Route path="/games" element={<GamesPage />} />
-                    <Route path="/leaderboard" element={<LeaderboardPage />} />
-                    <Route path="/settings" element={<SettingsPage />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/game/:sessionId" element={<GamePage />} />
-                    <Route path="/quiz/:sessionId" element={<QuizPage />} />
-                    <Route
-                        path="/multiplayer/:roomCode"
-                        element={<MultiplayerPage />}
-                    />
-                </Route>
-            </Route>
-
-            {/* Fallback */}
-            <Route
-                path="*"
-                element={<NotFoundPage />}
-            />
-        </Routes>
-    );
-}
-
-export default Router;
+export default router;
