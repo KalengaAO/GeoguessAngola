@@ -25,8 +25,6 @@ function toLocation(latitude, longitude) {
 
 export default function useGameSession(sessionId) {
     const {
-        soundEnabled,
-        toggleSound,
         playSound,
         unlockAudio,
         celebrate,
@@ -416,8 +414,6 @@ export default function useGameSession(sessionId) {
         isLastRound,
 
         setSelectedLocation,
-        soundEnabled,
-        toggleSound,
         unlockAudio,
         submitGuess,
         goToNextRound,
