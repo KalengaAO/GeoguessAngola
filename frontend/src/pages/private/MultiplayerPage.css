@@ -1,10 +1,21 @@
 .multiplayer-page {
     min-height: 100vh;
-    padding: 1.25rem clamp(1rem, 4vw, 3rem) 3rem;
+    padding: 0.35rem clamp(1rem, 4vw, 3rem) 3rem;
     background:
         radial-gradient(ellipse at 80% 0%, rgba(101, 13, 25, 0.22), transparent 42%),
         var(--background-main);
     animation: app-content-enter 350ms ease both;
+}
+
+.multiplayer-page--active {
+    display: flex;
+    height: calc(100vh - 68px);
+    height: calc(100dvh - 68px);
+    min-height: 0;
+    flex-direction: column;
+    gap: 0.65rem;
+    overflow: hidden;
+    padding: 0.35rem clamp(1rem, 4vw, 3rem) 0.75rem;
 }
 
 .multiplayer-page__topbar {
@@ -13,38 +24,14 @@
     justify-content: space-between;
     gap: 1rem;
     max-width: 1500px;
-    margin: 0 auto 1.7rem;
-    padding-bottom: 1rem;
+    margin: 0 auto 0.65rem;
+    padding-bottom: 0.45rem;
     border-bottom: 1px solid var(--border);
 }
 
-.multiplayer-page__round-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.multiplayer-page__timer {
-    display: inline-flex;
-    min-width: 5.6rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    padding: 0.4rem 0.65rem;
-    color: var(--color-gold);
-    background: rgba(255, 198, 41, 0.08);
-    border: 1px solid rgba(255, 198, 41, 0.25);
-    border-radius: 999px;
-    font-size: 0.8rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-}
-
-.multiplayer-page__timer.is-urgent {
-    color: #ff9a9a;
-    background: rgba(180, 35, 50, 0.13);
-    border-color: rgba(248, 113, 113, 0.4);
+.multiplayer-page--active .multiplayer-page__topbar {
+    flex: 0 0 auto;
+    margin: 0 auto;
 }
 
 .multiplayer-page__layout {
@@ -53,6 +40,23 @@
     gap: 1.25rem;
     max-width: 1500px;
     margin: auto;
+    transition: grid-template-columns 220ms ease, grid-template-rows 220ms ease;
+}
+
+.multiplayer-page__layout--landscape-expanded {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr);
+}
+
+.multiplayer-page__layout--map-expanded {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+}
+
+.multiplayer-page--active .multiplayer-page__layout {
+    width: 100%;
+    min-height: 0;
+    flex: 1 1 0;
+    align-items: stretch;
+    margin: 0 auto;
 }
 
 .multiplayer-page__landscape,
@@ -64,8 +68,24 @@
     border-radius: 1rem;
 }
 
+.multiplayer-page--active .multiplayer-page__landscape,
+.multiplayer-page--active .multiplayer-page__map-section {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    padding: clamp(0.7rem, 1.5vw, 1.25rem);
+}
+
 .multiplayer-page__intro {
     margin-bottom: 1rem;
+}
+
+.multiplayer-page__panel-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
 }
 
 .multiplayer-page__intro h1 {
@@ -79,11 +99,23 @@
     font-size: 0.82rem;
 }
 
+.multiplayer-page--active .multiplayer-page__intro {
+    flex: 0 0 auto;
+    margin-bottom: 0.55rem;
+}
+
 .multiplayer-page__landscape > img {
     width: 100%;
     max-height: 56vh;
     object-fit: cover;
     border-radius: 0.7rem;
+}
+
+.multiplayer-page--active .multiplayer-page__landscape > img {
+    height: 0;
+    min-height: 0;
+    max-height: none;
+    flex: 1 1 0;
 }
 
 .multiplayer-page__feedback {
@@ -116,6 +148,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 1rem;
     margin-bottom: 0.9rem;
 }
@@ -129,6 +162,17 @@
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 0.8rem;
+}
+
+.multiplayer-page--active .multiplayer-page__map-heading {
+    flex: 0 0 auto;
+    margin-bottom: 0.55rem;
+}
+
+.multiplayer-page--active .multiplayer-page__map {
+    height: 0;
+    min-height: 0;
+    flex: 1 1 0;
 }
 
 .multiplayer-page__leaflet {
@@ -206,6 +250,54 @@
     .multiplayer-page__map {
         height: 55vh;
     }
+
+    .multiplayer-page--active .multiplayer-page__layout {
+        grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 0.65rem;
+    }
+
+    .multiplayer-page--active .multiplayer-page__layout--landscape-expanded {
+        grid-template-rows: minmax(0, 1.35fr) minmax(0, 0.8fr);
+    }
+
+    .multiplayer-page--active .multiplayer-page__layout--map-expanded {
+        grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.35fr);
+    }
+
+    .multiplayer-page--active .multiplayer-page__map {
+        height: 0;
+    }
+}
+
+@media (max-width: 760px) {
+    .multiplayer-page--active {
+        height: calc(100vh - 112px);
+        height: calc(100dvh - 112px);
+        padding: 0.3rem 0.75rem 0.5rem;
+    }
+
+    .multiplayer-page--active .multiplayer-page__intro h1 {
+        margin: 0;
+        font-size: 1.1rem;
+    }
+
+    .multiplayer-page--active .multiplayer-page__intro p,
+    .multiplayer-page--active .multiplayer-page__map-heading > span {
+        display: none;
+    }
+
+    .multiplayer-page--active .multiplayer-page__feedback,
+    .multiplayer-page--active .multiplayer-page__location-reveal {
+        margin-top: 0.4rem;
+        padding: 0.5rem 0.65rem;
+        font-size: 0.72rem;
+    }
+
+    .multiplayer-page--active .multiplayer-page__map-section > button,
+    .multiplayer-page--active .multiplayer-page__waiting {
+        margin-top: 0.4rem;
+    }
+
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, BookOpenCheck, Check, X } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import SoundToggle from "../../components/SoundToggle/SoundToggle";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import useActiveSession from "../../hooks/useActiveSession";
 import {
     endQuizSession,
     getQuizQuestions,
@@ -19,9 +19,8 @@ import "./QuizPage.css";
 function QuizPage() {
     const { sessionId } = useParams();
     const navigate = useNavigate();
+    const { registerActiveSession, clearActiveSession } = useActiveSession();
     const {
-        soundEnabled,
-        toggleSound,
         playSound,
         unlockAudio,
         celebrate,
@@ -43,6 +42,38 @@ function QuizPage() {
     });
     const questions = questionsQuery.data ?? [];
     const question = questions[questionIndex];
+    const activeQuizId = `quiz:${sessionId}`;
+    const quizCompleted =
+        isFinished ||
+        answerResult?.session?.status === "completed" ||
+        questionsQuery.error?.response?.status === 404;
+    const endCurrentQuiz = useCallback(
+        () => endQuizSession(sessionId),
+        [sessionId]
+    );
+
+    useEffect(() => {
+        if (quizCompleted) {
+            clearActiveSession(activeQuizId);
+            return undefined;
+        }
+
+        registerActiveSession({
+            id: activeQuizId,
+            abandon: endCurrentQuiz,
+            confirmationMessage:
+                "O quiz será encerrado antes de saíres. O resultado actual fica guardado.",
+            failureMessage:
+                "Não foi possível terminar o quiz. Continuas na sessão.",
+        });
+        return () => clearActiveSession(activeQuizId);
+    }, [
+        activeQuizId,
+        clearActiveSession,
+        endCurrentQuiz,
+        quizCompleted,
+        registerActiveSession,
+    ]);
 
     useEffect(() => {
         if (
@@ -117,16 +148,8 @@ function QuizPage() {
         }
     }
 
-    async function handleQuit() {
-        setIsEnding(true);
-        try {
-            await endQuizSession(sessionId);
-            navigate("/games", { replace: true });
-        } catch (error) {
-            toast.error(getApiErrorMessage(error, "Não foi possível terminar o quiz."));
-        } finally {
-            setIsEnding(false);
-        }
+    function handleQuit() {
+        navigate("/games", { replace: true });
     }
 
     if (questionsQuery.isLoading) {
@@ -174,10 +197,6 @@ function QuizPage() {
         return (
             <main className="quiz-page">
                 <Card className="quiz-page__panel quiz-page__result">
-                    <SoundToggle
-                        enabled={soundEnabled}
-                        onToggle={toggleSound}
-                    />
                     <Badge variant="gold"><BookOpenCheck size={13} /> QUIZ CONCLUÍDO</Badge>
                     <h1>Muito bem, explorador!</h1>
                     <p>
@@ -198,10 +217,6 @@ function QuizPage() {
                 <div className="quiz-page__topbar-stats">
                     <Badge variant="outline">{questionIndex + 1} / {questions.length}</Badge>
                     <Badge variant="gold">{score} acertos</Badge>
-                    <SoundToggle
-                        enabled={soundEnabled}
-                        onToggle={toggleSound}
-                    />
                 </div>
             </header>
             <div

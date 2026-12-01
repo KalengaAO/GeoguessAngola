@@ -8,13 +8,17 @@ import {
     useMap,
     useMapEvents,
 } from "react-leaflet";
-import { LogOut } from "lucide-react";
-import { toast } from "sonner";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import SoundToggle from "../../components/SoundToggle/SoundToggle";
+import useActiveSession from "../../hooks/useActiveSession";
+import MapResizeObserver from "../../components/MapResizeObserver/MapResizeObserver";
+import PanelResizeButton from "../../components/PanelResizeButton/PanelResizeButton";
+import {
+    Link,
+    useNavigate,
+    useOutletContext,
+    useParams,
+} from "react-router-dom";
 import useGameSession from "../../hooks/useGameSession";
 import { abandonGame } from "../../services/gameService";
-import { getApiErrorMessage } from "../../utils/apiErrors";
 import "leaflet/dist/leaflet.css";
 import "./GamePage.css";
 
@@ -50,16 +54,12 @@ function ResultMapBounds({ selectedLocation, correctLocation }) {
     return null;
 }
 
-function formatTime(seconds) {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
-}
-
 function GamePage() {
     const { sessionId } = useParams();
     const navigate = useNavigate();
-    const [isAbandoning, setIsAbandoning] = useState(false);
+    const { setGameStatus } = useOutletContext();
+    const { registerActiveSession, clearActiveSession } = useActiveSession();
+    const [expandedPanel, setExpandedPanel] = useState(null);
     const {
         round,
         rounds,
@@ -76,8 +76,6 @@ function GamePage() {
         advanceFailed,
         isFinished,
         isLastRound,
-        soundEnabled,
-        toggleSound,
         unlockAudio,
         setSelectedLocation,
         submitGuess,
@@ -91,31 +89,79 @@ function GamePage() {
         },
         [setSelectedLocation, unlockAudio]
     );
+    function toggleExpandedPanel(panel) {
+        setExpandedPanel((currentPanel) =>
+            currentPanel === panel ? null : panel
+        );
+    }
 
-    async function handleAbandon() {
-        if (
-            isAbandoning ||
-            !window.confirm("Queres mesmo abandonar esta partida?")
-        ) {
+    const activeGameId = `game:${sessionId}`;
+    const hasActiveGame = Boolean(sessionId && !isFinished && !loadError);
+    const abandonCurrentGame = useCallback(
+        () => abandonGame(sessionId),
+        [sessionId]
+    );
+
+    useEffect(() => {
+        if (!hasActiveGame) {
+            clearActiveSession(activeGameId);
+            return undefined;
+        }
+
+        registerActiveSession({
+            id: activeGameId,
+            abandon: abandonCurrentGame,
+            confirmationMessage:
+                "A partida singular será abandonada e o progresso actual será perdido.",
+            failureMessage:
+                "Não foi possível abandonar a partida. Continuas no jogo.",
+        });
+        return () => clearActiveSession(activeGameId);
+    }, [
+        abandonCurrentGame,
+        activeGameId,
+        clearActiveSession,
+        hasActiveGame,
+        registerActiveSession,
+    ]);
+
+    const handleAbandon = useCallback(
+        () => navigate("/games"),
+        [navigate]
+    );
+
+    useEffect(() => {
+        if (!round && !isFinished) {
+            setGameStatus(null);
             return;
         }
 
-        setIsAbandoning(true);
-        try {
-            await abandonGame(sessionId);
-            toast.success("Partida abandonada.");
-            navigate("/games", { replace: true });
-        } catch (error) {
-            toast.error(
-                getApiErrorMessage(
-                    error,
-                    "Não foi possível abandonar a partida."
-                )
-            );
-        } finally {
-            setIsAbandoning(false);
-        }
-    }
+        setGameStatus({
+            currentRound: round?.number ?? totalRounds,
+            totalRounds,
+            score: totalScore,
+            secondsLeft: isFinished ? null : secondsLeft,
+            completed: isFinished,
+            onAbandon: isFinished ? null : handleAbandon,
+            actionLabel: "Abandonar partida",
+            actionDisabled: isSubmitting || isAdvancing || isFinished,
+        });
+    }, [
+        handleAbandon,
+        isAdvancing,
+        isFinished,
+        isSubmitting,
+        round,
+        secondsLeft,
+        setGameStatus,
+        totalRounds,
+        totalScore,
+    ]);
+
+    useEffect(
+        () => () => setGameStatus(null),
+        [setGameStatus]
+    );
  
     if (isLoading) {
         return (
@@ -148,12 +194,6 @@ function GamePage() {
         return (
             <main className="game-page">
                 <section className="game-page__summary">
-                    <div className="game-page__summary-actions">
-                        <SoundToggle
-                            enabled={soundEnabled}
-                            onToggle={toggleSound}
-                        />
-                    </div>
                     <p className="game-page__eyebrow">JORNADA CONCLUÍDA</p>
                     <h1>Partida concluída!</h1>
                     <p className="game-page__summary-total">
@@ -187,46 +227,21 @@ function GamePage() {
     }
 
     const correctLocation = roundResult?.correct_location;
-    const isTimerUrgent = secondsLeft <= 10 && !roundResult;
-    const isTimerExpired = secondsLeft <= 0 && !roundResult;
-
     return (
         <main className="game-page">
-            <header className="game-page__header">
-                <div className="game-page__header-actions">
-                    <button
-                        type="button"
-                        className="game-page__abandon-button"
-                        onClick={handleAbandon}
-                        disabled={isAbandoning || isSubmitting || isAdvancing}
-                    >
-                        <LogOut size={16} aria-hidden="true" />
-                        {isAbandoning ? "A abandonar..." : "Abandonar partida"}
-                    </button>
-                    <SoundToggle
-                        enabled={soundEnabled}
-                        onToggle={toggleSound}
-                    />
-                    <div className="game-page__round-info">
-                        <span>Ronda {round.number} de {totalRounds}</span>
-                        <span className="game-page__score">
-                            {totalScore.toLocaleString("pt-PT")} pts
-                        </span>
-                        <span
-                            className={`game-page__timer-display${isTimerUrgent ? " is-urgent" : ""}${isTimerExpired ? " is-expired" : ""}`}
-                            role="timer"
-                            aria-label={`Tempo restante: ${secondsLeft} segundos`}
-                        >
-                            {formatTime(secondsLeft)}
-                        </span>
-                    </div>
-                </div>
-            </header>
-
-            <section className="game-page__content">
+            <section
+                className={`game-page__content${expandedPanel ? ` game-page__content--${expandedPanel}-expanded` : ""}`}
+            >
                 <div className="game-page__landscape">
                     <div className="game-page__section-heading">
-                        <h1>Onde fica este lugar?</h1>
+                        <div className="game-page__panel-heading">
+                            <h1>Onde fica este lugar?</h1>
+                            <PanelResizeButton
+                                label="imagem"
+                                expanded={expandedPanel === "landscape"}
+                                onClick={() => toggleExpandedPanel("landscape")}
+                            />
+                        </div>
                         <p>
                             Observa a paisagem e identifica a sua localização
                             no mapa de Angola.
@@ -243,11 +258,18 @@ function GamePage() {
 
                 <div className="game-page__map-section">
                     <div className="game-page__map-heading">
-                        <h2>
-                            {roundResult
-                                ? "Comparação das localizações"
-                                : "Selecciona a localização"}
-                        </h2>
+                        <div className="game-page__panel-heading">
+                            <h2>
+                                {roundResult
+                                    ? "Comparação das localizações"
+                                    : "Selecciona a localização"}
+                            </h2>
+                            <PanelResizeButton
+                                label="mapa"
+                                expanded={expandedPanel === "map"}
+                                onClick={() => toggleExpandedPanel("map")}
+                            />
+                        </div>
                         <p>
                             {roundResult
                                 ? "Compara o teu palpite com a localização verdadeira."
@@ -262,6 +284,7 @@ function GamePage() {
                             scrollWheelZoom
                             className="game-page__leaflet"
                         >
+                            <MapResizeObserver />
                             <TileLayer
                                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

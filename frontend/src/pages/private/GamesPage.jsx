@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
     BookOpenCheck,
@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../hooks/useAuth";
 import useActiveMultiplayerRoom from "../../hooks/useActiveMultiplayerRoom";
+import useActiveSession from "../../hooks/useActiveSession";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import {
@@ -57,6 +58,12 @@ function GamesPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const { user } = useAuth();
+    const {
+        activeSession,
+        registerActiveSession,
+        clearActiveSession,
+        abandonActiveSession,
+    } = useActiveSession();
     const { roomCode, setRoomCode, isHost, setIsHost } =
         useActiveMultiplayerRoom();
     const [selectedMode, setSelectedMode] = useState(null);
@@ -89,16 +96,65 @@ function GamesPage() {
         retry: false,
     });
 
+    const lobbySessionId = roomCode
+        ? `multiplayer-lobby:${roomCode}`
+        : null;
+    const isWaitingInRoom = Boolean(
+        roomCode &&
+            roomQuery.error?.response?.status !== 404 &&
+            roomQuery.data?.status !== "in_progress" &&
+            roomQuery.data?.status !== "finished" &&
+            roomQuery.data?.status !== "closed"
+    );
+    const leaveCurrentRoom = useCallback(async () => {
+        if (!roomCode) return;
+        await leaveMultiplayerRoom(roomCode);
+        setRoomCode("");
+        setIsHost(false);
+        setCodeInput("");
+    }, [roomCode, setIsHost, setRoomCode]);
+
+    useEffect(() => {
+        if (!lobbySessionId || !isWaitingInRoom) {
+            if (lobbySessionId) clearActiveSession(lobbySessionId);
+            return undefined;
+        }
+
+        registerActiveSession({
+            id: lobbySessionId,
+            abandon: leaveCurrentRoom,
+            confirmationMessage:
+                "Vais sair da sala multiplayer. Se fores o anfitrião, a sala em espera será encerrada.",
+            failureMessage:
+                "Não foi possível sair da sala multiplayer. Continuas na sala.",
+        });
+        return () => clearActiveSession(lobbySessionId);
+    }, [
+        clearActiveSession,
+        isWaitingInRoom,
+        leaveCurrentRoom,
+        lobbySessionId,
+        registerActiveSession,
+    ]);
+
     useEffect(() => {
         if (roomQuery.data?.status === "in_progress") {
             const startedRoomCode = roomCode;
+            clearActiveSession(`multiplayer-lobby:${startedRoomCode}`);
             setRoomCode("");
             navigate(`/multiplayer/${startedRoomCode}`, {
                 replace: true,
                 state: { isHost },
             });
         }
-    }, [isHost, navigate, roomCode, roomQuery.data?.status, setRoomCode]);
+    }, [
+        clearActiveSession,
+        isHost,
+        navigate,
+        roomCode,
+        roomQuery.data?.status,
+        setRoomCode,
+    ]);
 
     async function runAction(action, modeId = null) {
         setIsBusy(true);
@@ -113,6 +169,37 @@ function GamesPage() {
         }
     }
 
+    async function leaveActiveLobbyBeforeStarting() {
+        if (
+            !lobbySessionId ||
+            activeSession?.id !== lobbySessionId
+        ) {
+            return true;
+        }
+
+        if (
+            !window.confirm(
+                activeSession.confirmationMessage ||
+                    "Queres sair da sala antes de iniciar outra partida?"
+            )
+        ) {
+            return false;
+        }
+
+        try {
+            await abandonActiveSession();
+            return true;
+        } catch (error) {
+            toast.error(
+                getApiErrorMessage(
+                    error,
+                    "Não foi possível sair da sala. Continuas na sala."
+                )
+            );
+            return false;
+        }
+    }
+
     function handleStartMode(modeId) {
         if (modeId === "multiplayer") {
             setSelectedMode("multiplayer");
@@ -121,6 +208,7 @@ function GamesPage() {
 
         if (modeId === "play") {
             runAction(async () => {
+                if (!(await leaveActiveLobbyBeforeStarting())) return;
                 const game = await startGame();
                 navigate(`/game/${game.session_id}`, { state: { game } });
             }, modeId);
@@ -128,6 +216,7 @@ function GamesPage() {
         }
 
         runAction(async () => {
+            if (!(await leaveActiveLobbyBeforeStarting())) return;
             const session = await startQuizSession();
             navigate(`/quiz/${session.session_id}`);
         }, modeId);
@@ -173,10 +262,8 @@ function GamesPage() {
         }
 
         await runAction(async () => {
-            await leaveMultiplayerRoom(roomCode);
-            setRoomCode("");
-            setIsHost(false);
-            setCodeInput("");
+            await leaveCurrentRoom();
+            clearActiveSession(lobbySessionId);
             toast.success("Saíste da sala.");
         });
     }
@@ -185,6 +272,7 @@ function GamesPage() {
         await runAction(async () => {
             const startedRoomCode = roomCode;
             await startMultiplayer(startedRoomCode);
+            clearActiveSession(`multiplayer-lobby:${startedRoomCode}`);
             setRoomCode("");
             setIsHost(false);
             navigate(`/multiplayer/${startedRoomCode}`, {
