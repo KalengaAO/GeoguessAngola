@@ -79,6 +79,36 @@ class GameApiTests(TestCase):
             self.user,
         )
 
+    def test_start_game_abandons_existing_active_session_before_starting(self):
+        self.create_image("Luanda")
+        previous_session = GameSession.objects.create(user=self.user)
+
+        response = self.client.post("/api/game/start/")
+
+        self.assertEqual(response.status_code, 201)
+        previous_session.refresh_from_db()
+        self.assertEqual(
+            previous_session.status,
+            GameSession.Status.ABANDONED,
+        )
+        self.assertIsNotNone(previous_session.finished_at)
+        self.assertNotEqual(
+            response.data["session_id"],
+            previous_session.id,
+        )
+
+    def test_failed_start_keeps_existing_active_session(self):
+        previous_session = GameSession.objects.create(user=self.user)
+
+        response = self.client.post("/api/game/start/")
+
+        self.assertEqual(response.status_code, 400)
+        previous_session.refresh_from_db()
+        self.assertEqual(
+            previous_session.status,
+            GameSession.Status.IN_PROGRESS,
+        )
+
     @override_settings(ROUNDS_PER_GAME=2)
     def test_answer_and_next_round_complete_game_after_configured_rounds(self):
         session = GameSession.objects.create(user=self.user)

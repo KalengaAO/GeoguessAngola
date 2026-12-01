@@ -1,4 +1,5 @@
 import math
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from .models import GameSession, GameRound, LocationImage
 from django.utils import timezone
@@ -15,14 +16,7 @@ def get_playable_images():
 
 @transaction.atomic
 def start_game(user):
-    if GameSession.objects.filter(
-        user=user,
-        status=GameSession.Status.IN_PROGRESS,
-    ).exists():
-        raise ValueError(
-            "Já existe uma partida em andamento. Retoma essa partida antes "
-            "de iniciar uma nova."
-        )
+    get_user_model().objects.select_for_update().get(pk=user.pk)
 
     image = choose_random_image()
 
@@ -31,6 +25,18 @@ def start_game(user):
             "Não existem imagens ativas disponíveis para iniciar o jogo."
         )
 
+    active_sessions = list(
+        GameSession.objects.select_for_update().filter(
+            user=user,
+            status=GameSession.Status.IN_PROGRESS,
+        )
+    )
+    now = timezone.now()
+    for active_session in active_sessions:
+        active_session.status = GameSession.Status.ABANDONED
+        active_session.finished_at = now
+        active_session.save(update_fields=["status", "finished_at"])
+
     session = GameSession.objects.create(user=user)
 
     game_round = GameRound.objects.create(
@@ -38,7 +44,7 @@ def start_game(user):
         image=image,
         round_number=1,
     )
-    
+
     return session, game_round
 
 
@@ -76,7 +82,7 @@ def calculate_distance_km(lat1, lon1, lat2, lon2):
     return 2 * earth_radius_km * math.asin(math.sqrt(a))
 
 def calculate_score(distance_km):
-    return max(0, round(5000 * (1 - distance_km / 500)))
+    return max(0, round(5000 * (1 - distance_km / 150)))
 
 
 @transaction.atomic
