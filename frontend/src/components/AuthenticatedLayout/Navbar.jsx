@@ -4,8 +4,12 @@ import FriendsDialog from "./FriendsDialog";
 import InviteNotifications from "./InviteNotifications";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
+import useActiveSession from "../../hooks/useActiveSession";
+import { getApiErrorMessage } from "../../utils/apiErrors";
+import { toast } from "sonner";
 import {
     ChevronDown,
+    Clock3,
     FileText,
     LogOut,
     Settings2,
@@ -133,31 +137,137 @@ function AccountMenu({ user, onLogout, menuId }) {
     );
 }
 
-export function Navbar() {
+function formatGameTime(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+function GameNavbarStatus({ gameStatus }) {
+    const {
+        currentRound,
+        totalRounds,
+        score,
+        completed,
+    } = gameStatus;
+
+    return (
+        <div className="app-shell__game-status">
+            <div
+                className="app-shell__game-rounds"
+                role="group"
+                aria-label={`Ronda ${currentRound} de ${totalRounds}`}
+            >
+                <span>Ronda</span>
+                <ol>
+                    {Array.from({ length: totalRounds }, (_, index) => {
+                        const roundNumber = index + 1;
+                        const isComplete = completed || roundNumber < currentRound;
+                        const isCurrent = !completed && roundNumber === currentRound;
+
+                        return (
+                            <li
+                                className={[
+                                    "app-shell__game-round",
+                                    isComplete ? "is-complete" : "",
+                                    isCurrent ? "is-current" : "",
+                                ].filter(Boolean).join(" ")}
+                                key={roundNumber}
+                                aria-current={isCurrent ? "step" : undefined}
+                            >
+                                {roundNumber}
+                            </li>
+                        );
+                    })}
+                </ol>
+            </div>
+            {Number.isFinite(score) && (
+                <div className="app-shell__game-score">
+                    <span>Pontos</span>
+                    <strong>{score.toLocaleString("pt-PT")}</strong>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export function GameNavbarTimer({ secondsLeft }) {
+    return (
+        <span
+            className={`app-shell__game-timer${secondsLeft <= 10 ? " is-urgent" : ""}`}
+            role="timer"
+            aria-label={`Tempo restante: ${secondsLeft} segundos`}
+        >
+            <Clock3 size={15} aria-hidden="true" />
+            {formatGameTime(secondsLeft)}
+        </span>
+    );
+}
+
+export function Navbar({ gameStatus = null, hideSocialActions = false }) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
- function handleLogout() {
+    const { activeSession, abandonActiveSession } = useActiveSession();
+
+    async function handleLogout() {
+        if (activeSession) {
+            if (!window.confirm("Queres abandonar a sessão antes de terminar sessão?")) {
+                return;
+            }
+
+            try {
+                await abandonActiveSession();
+            } catch (error) {
+                toast.error(
+                    getApiErrorMessage(
+                        error,
+                        "Não foi possível terminar a sessão de jogo. Continuas na partida."
+                    )
+                );
+                return;
+            }
+        }
+
         logout();
         navigate("/", { replace: true });
     }
+
     return (
-        <>
-        <header className="app-shell__topbar">
-                        <BrandLogo
-                            to="/games"
-                            className="app-shell__brand"
-                            compact
-                        />
-                        <div className="app-shell__header-actions">
-                            <FriendsDialog />
-                            <InviteNotifications />
-                            <AccountMenu
-                                user={user}
-                                onLogout={handleLogout}
-                                menuId="account-menu"
-                            />
-                        </div>
-                    </header>
-        </>
+        <header
+            className={`app-shell__topbar${gameStatus ? " app-shell__topbar--game" : ""}`}
+        >
+            <BrandLogo to="/games" className="app-shell__brand" compact />
+            {gameStatus && <GameNavbarStatus gameStatus={gameStatus} />}
+            <div className="app-shell__header-actions">
+                {!hideSocialActions && (
+                    <>
+                        <FriendsDialog />
+                        <InviteNotifications />
+                    </>
+                )}
+                {gameStatus && Number.isFinite(gameStatus.secondsLeft) && (
+                    <GameNavbarTimer secondsLeft={gameStatus.secondsLeft} />
+                )}
+                {gameStatus?.onAbandon && (
+                    <button
+                        type="button"
+                        className="app-shell__game-abandon"
+                        onClick={gameStatus.onAbandon}
+                        disabled={gameStatus.actionDisabled}
+                        aria-label={gameStatus.actionLabel}
+                    >
+                        <LogOut size={15} aria-hidden="true" />
+                        <span className="app-shell__game-abandon-label">
+                            {gameStatus.actionLabel}
+                        </span>
+                    </button>
+                )}
+                <AccountMenu
+                    user={user}
+                    onLogout={handleLogout}
+                    menuId="account-menu"
+                />
+            </div>
+        </header>
     );
 }
