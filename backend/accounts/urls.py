@@ -11,9 +11,11 @@ from .views import (
     FriendRequestView,
     FriendActionView,
     FriendListView,
+    GoogleSignInView,
 )
 
 urlpatterns = [
+    path("google/", GoogleSignInView.as_view(), name="google-sign-in"),
     path(
         "register/",
         RegisterView.as_view(),

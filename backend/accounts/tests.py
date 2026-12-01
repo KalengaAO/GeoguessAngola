@@ -1,13 +1,15 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
 from django.test import override_settings
-from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APITestCase
 
 from game.models import GameSession, PlayerStats
-from .models import Friendship
+from .models import Friendship, GoogleIdentity, UserProfile
 
 User = get_user_model()
 
@@ -121,5 +123,106 @@ class AccountApiTests(APITestCase):
         )
         self.assertEqual(friends_response.status_code, 200)
         self.assertEqual(friends_response.data[0]["username"], "friend")
+
+
+@override_settings(GOOGLE_OAUTH_CLIENT_ID="google-client-id")
+class GoogleSignInTests(APITestCase):
+    def setUp(self):
+        self.client.force_authenticate(None)
+
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_sign_in_creates_user_and_returns_jwt_tokens(
+        self,
+        verify_token,
+    ):
+        verify_token.return_value = {
+            "sub": "google-user-123",
+            "email": "new.explorer@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            "/api/account/google/",
+            {"credential": "google-id-token"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        user = User.objects.get(email="new.explorer@example.com")
+        self.assertTrue(UserProfile.objects.filter(user=user).exists())
+        self.assertEqual(
+            GoogleIdentity.objects.get(user=user).google_sub,
+            "google-user-123",
+        )
+        verify_token.assert_called_once()
+        self.assertEqual(
+            verify_token.call_args.kwargs["audience"],
+            "google-client-id",
+        )
+
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_sign_in_rejects_unverified_email(self, verify_token):
+        verify_token.return_value = {
+            "sub": "google-user-123",
+            "email": "explorer@example.com",
+            "email_verified": False,
+        }
+
+        response = self.client.post(
+            "/api/account/google/",
+            {"credential": "google-id-token"},
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse(User.objects.exists())
+
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_sign_in_does_not_link_existing_email_automatically(
+        self,
+        verify_token,
+    ):
+        existing_user = User.objects.create_user(
+            username="existing",
+            email="explorer@example.com",
+            password="Existing-password123",
+        )
+        verify_token.return_value = {
+            "sub": "google-user-123",
+            "email": "EXPLORER@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            "/api/account/google/",
+            {"credential": "google-id-token"},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(
+            GoogleIdentity.objects.filter(user=existing_user).exists()
+        )
+
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_sign_in_reuses_existing_google_identity(self, verify_token):
+        user = User.objects.create_user(
+            username="google-explorer",
+            email="explorer@example.com",
+            password=None,
+        )
+        GoogleIdentity.objects.create(user=user, google_sub="google-user-123")
+        verify_token.return_value = {
+            "sub": "google-user-123",
+            "email": "explorer@example.com",
+            "email_verified": True,
+        }
+
+        response = self.client.post(
+            "/api/account/google/",
+            {"credential": "google-id-token"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(User.objects.count(), 1)
 
 # Create your tests here.

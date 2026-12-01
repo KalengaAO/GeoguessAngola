@@ -22,6 +22,19 @@ class UserProfile(models.Model):
         return f"Perfil de {self.user.username}"
 
 
+class GoogleIdentity(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="google_identity",
+    )
+    google_sub = models.CharField(max_length=255, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Google identity for {self.user.username}"
+
+
 class Friendship(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pendente"
