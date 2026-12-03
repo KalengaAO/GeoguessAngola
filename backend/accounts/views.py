@@ -435,6 +435,38 @@ class FriendActionView(APIView):
     permission_classes = [IsAuthenticated]
 
     @transaction.atomic
+    def delete(self, request, friendship_id):
+        try:
+            friendship = (
+                Friendship.objects
+                .select_for_update()
+                .get(pk=friendship_id)
+            )
+        except Friendship.DoesNotExist:
+            return Response(
+                {"detail": "Amizade não encontrada."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if request.user.pk not in (
+            friendship.requester_id,
+            friendship.receiver_id,
+        ):
+            return Response(
+                {"detail": "Não tens autorização para remover esta amizade."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if friendship.status != Friendship.Status.ACCEPTED:
+            return Response(
+                {"detail": "Só podes remover amizades aceites."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        friendship.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @transaction.atomic
     def post(self, request, friendship_id, action):
         try:
             friendship = (

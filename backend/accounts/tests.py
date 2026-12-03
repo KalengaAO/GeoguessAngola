@@ -124,6 +124,81 @@ class AccountApiTests(APITestCase):
         self.assertEqual(friends_response.status_code, 200)
         self.assertEqual(friends_response.data[0]["username"], "friend")
 
+    def test_friendship_can_be_removed_by_either_participant(self):
+        friend = User.objects.create_user(
+            username="friend",
+            email="friend@example.com",
+            password="Strong-password123",
+        )
+        friendship_from_user = Friendship.objects.create(
+            requester=self.user,
+            receiver=friend,
+            status=Friendship.Status.ACCEPTED,
+        )
+        friendship_to_user = Friendship.objects.create(
+            requester=friend,
+            receiver=self.user,
+            status=Friendship.Status.ACCEPTED,
+        )
+
+        response = self.client.delete(
+            f"/api/account/friends/{friendship_from_user.pk}/"
+        )
+        self.assertEqual(response.status_code, 204)
+
+        self.client.force_authenticate(friend)
+        response = self.client.delete(
+            f"/api/account/friends/{friendship_to_user.pk}/"
+        )
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Friendship.objects.filter(
+            pk__in=[friendship_from_user.pk, friendship_to_user.pk]
+        ).exists())
+
+    def test_non_participant_cannot_remove_friendship(self):
+        friend = User.objects.create_user(
+            username="friend",
+            email="friend@example.com",
+            password="Strong-password123",
+        )
+        outsider = User.objects.create_user(
+            username="outsider",
+            email="outsider@example.com",
+            password="Strong-password123",
+        )
+        friendship = Friendship.objects.create(
+            requester=self.user,
+            receiver=friend,
+            status=Friendship.Status.ACCEPTED,
+        )
+
+        self.client.force_authenticate(outsider)
+        response = self.client.delete(
+            f"/api/account/friends/{friendship.pk}/"
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Friendship.objects.filter(pk=friendship.pk).exists())
+
+    def test_pending_friend_request_cannot_be_removed_as_friend(self):
+        friend = User.objects.create_user(
+            username="friend",
+            email="friend@example.com",
+            password="Strong-password123",
+        )
+        friendship = Friendship.objects.create(
+            requester=self.user,
+            receiver=friend,
+        )
+
+        response = self.client.delete(
+            f"/api/account/friends/{friendship.pk}/"
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(Friendship.objects.filter(pk=friendship.pk).exists())
+
 
 @override_settings(GOOGLE_OAUTH_CLIENT_ID="google-client-id")
 class GoogleSignInTests(APITestCase):

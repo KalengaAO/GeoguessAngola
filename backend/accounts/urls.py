@@ -43,6 +43,11 @@ urlpatterns = [
         name="friend-request",
     ),
     path(
+        "friends/<int:friendship_id>/",
+        FriendActionView.as_view(),
+        name="friend-remove",
+    ),
+    path(
         "friends/<int:friendship_id>/<str:action>/",
         FriendActionView.as_view(),
         name="friend-action",
