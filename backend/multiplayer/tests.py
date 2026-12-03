@@ -67,6 +67,7 @@ class MultiplayerRoomApiTests(TestCase):
             }),
             ("GET", "/api/multiplayer/invitations/", None),
             ("POST", "/api/multiplayer/invitations/1/accept/", None),
+            ("POST", "/api/multiplayer/invitations/1/dismiss/", None),
             ("POST", "/api/multiplayer/rooms/start/", {"code": "ABCDEFGH"}),
             ("GET", "/api/multiplayer/rooms/ABCDEFGH/", None),
             ("GET", "/api/multiplayer/rooms/ABCDEFGH/match/", None),
@@ -309,6 +310,46 @@ class MultiplayerRoomApiTests(TestCase):
                 is_active=True,
             ).exists()
         )
+
+    def test_receiver_can_dismiss_invitation_for_unavailable_room(self):
+        room = create_room(self.host)
+        friend = User.objects.create_user(
+            username="friend",
+            password="password123",
+        )
+        invitation = RoomInvitation.objects.create(
+            room=room,
+            sender=self.host,
+            receiver=friend,
+        )
+        room.status = room.Status.CLOSED
+        room.save(update_fields=["status"])
+
+        unauthorized_response = self.client.post(
+            f"/api/multiplayer/invitations/{invitation.id}/dismiss/"
+        )
+        self.assertEqual(unauthorized_response.status_code, 400)
+        invitation.refresh_from_db()
+        self.assertEqual(invitation.status, RoomInvitation.Status.PENDING)
+
+        self.client.force_authenticate(friend)
+        dismiss_response = self.client.post(
+            f"/api/multiplayer/invitations/{invitation.id}/dismiss/"
+        )
+        self.assertEqual(dismiss_response.status_code, 200)
+        invitation.refresh_from_db()
+        self.assertEqual(
+            invitation.status,
+            RoomInvitation.Status.DISMISSED,
+        )
+        self.assertIsNotNone(invitation.responded_at)
+
+        pending_response = self.client.get(
+            "/api/multiplayer/invitations/",
+            {"status": RoomInvitation.Status.PENDING},
+        )
+        self.assertEqual(pending_response.status_code, 200)
+        self.assertEqual(pending_response.data, [])
 
     def test_timeout_completes_expired_round(self):
         room = create_room(self.host)

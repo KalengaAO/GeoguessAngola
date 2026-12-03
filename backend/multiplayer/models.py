@@ -206,6 +206,7 @@ class RoomInvitation(models.Model):
         DECLINED = "declined", "Recusado"
         CANCELLED = "cancelled", "Cancelado"
         EXPIRED = "expired", "Expirada"
+        DISMISSED = "dismissed", "Dispensado"
 
     room = models.ForeignKey(
         GameRoom,

@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -50,13 +51,21 @@ class StartQuizSessionView(APIView):
     def post(self, request):
         try:
             with transaction.atomic():
-                if QuizSession.objects.select_for_update().filter(
-                    user=request.user,
-                    status=QuizSession.Status.ACTIVE,
-                ).exists():
-                    return Response(
-                        {"detail": "Já existe um quiz activo para este utilizador."},
-                        status=status.HTTP_400_BAD_REQUEST,
+                get_user_model().objects.select_for_update().get(
+                    pk=request.user.pk
+                )
+                active_sessions = list(
+                    QuizSession.objects.select_for_update().filter(
+                        user=request.user,
+                        status=QuizSession.Status.ACTIVE,
+                    )
+                )
+                ended_at = timezone.now()
+                for active_session in active_sessions:
+                    active_session.status = QuizSession.Status.COMPLETED
+                    active_session.ended_at = ended_at
+                    active_session.save(
+                        update_fields=["status", "ended_at"]
                     )
 
                 session = QuizSession.objects.create(user=request.user)
@@ -84,12 +93,12 @@ class EndQuizSessionView(APIView):
                     .get(
                         pk=session_id,
                         user=request.user,
-                        status=QuizSession.Status.ACTIVE,
                     )
                 )
-                session.status = QuizSession.Status.COMPLETED
-                session.ended_at = timezone.now()
-                session.save(update_fields=["status", "ended_at"])
+                if session.status == QuizSession.Status.ACTIVE:
+                    session.status = QuizSession.Status.COMPLETED
+                    session.ended_at = timezone.now()
+                    session.save(update_fields=["status", "ended_at"])
         except QuizSession.DoesNotExist:
             return Response(
                 {"detail": "Quiz activo não encontrado."},

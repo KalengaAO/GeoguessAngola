@@ -2,8 +2,8 @@
 
 Este guia descreve a integração do início de sessão com Google no frontend. O
 backend já disponibiliza `POST /api/account/google/`, que recebe uma credencial
-Google e devolve os tokens JWT da aplicação. O botão e a integração React ainda
-têm de ser implementados.
+Google e devolve os tokens JWT da aplicação. Os formulários de login e registo
+usam Google Identity Services e enviam `response.credential` para esse endpoint.
 
 ## 1. Configurar o cliente Google
 
@@ -41,21 +41,17 @@ emitida para esta aplicação. Reinicie o Vite depois de alterar variáveis `VIT
 > pode ser público; nunca coloque um client secret ou outra credencial privada
 > numa variável `VITE_*`.
 
-## 3. Adicionar o botão Google
+## 3. Botão Google
 
-Carregue o Google Identity Services no HTML principal, em `index.html`:
+O componente carrega o Google Identity Services quando apresenta um dos
+formulários. Login e registo inicializam o botão com `VITE_GOOGLE_CLIENT_ID` e enviam apenas
+`response.credential` para o backend; não usam authorization code nem client
+secret.
 
-```html
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-```
-
-No componente de login/registo, inicialize `google.accounts.id` com
-`import.meta.env.VITE_GOOGLE_CLIENT_ID` e mostre o botão com
-`google.accounts.id.renderButton(...)`. A função de retorno do Google recebe a
-credencial de ID em `response.credential`.
-
-Envie **apenas essa credencial** ao backend. Não envie nem use como prova de
-identidade o nome, email ou outros dados fornecidos separadamente pelo browser.
+Se o botão indicar que a autenticação não está configurada, confirme que a
+variável `VITE_GOOGLE_CLIENT_ID` está definida em `frontend/.env.local` e
+reinicie o Vite. Nunca coloque um client secret ou outra credencial privada
+numa variável `VITE_*`.
 
 ## 4. Trocar a credencial por tokens da aplicação
 

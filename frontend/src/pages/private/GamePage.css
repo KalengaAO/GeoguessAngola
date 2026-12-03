@@ -1,6 +1,6 @@
 .game-page {
     min-height: 100vh;
-    padding: 24px 4%;
+    padding: 4px 4% 24px;
     background: linear-gradient(
         135deg,
         var(--color-black) 0%,
@@ -8,96 +8,6 @@
         var(--color-black) 100%
     );
     color: var(--color-gold);
-}
-
-/* ---------- Header ---------- */
-
-.game-page__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 20px;
-    padding-bottom: 22px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.game-page__round-info {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 24px;
-    color: rgba(255, 255, 255, 0.75);
-    font-size: 14px;
-}
-
-.game-page__header-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 16px;
-}
-
-.game-page__abandon-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    padding: 0.55rem 0.8rem;
-    color: rgba(255, 255, 255, 0.86);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 0.55rem;
-    font-size: 0.8rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: border-color 0.2s ease, color 0.2s ease;
-}
-
-.game-page__abandon-button:hover:not(:disabled) {
-    color: #ffb0b0;
-    border-color: rgba(248, 113, 113, 0.65);
-}
-
-.game-page__abandon-button:focus-visible {
-    outline: 2px solid var(--color-gold);
-    outline-offset: 3px;
-}
-
-.game-page__abandon-button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
-.game-page__timer-display {
-    display: inline-flex;
-    min-width: 76px;
-    align-items: center;
-    justify-content: center;
-    padding: 0.35rem 0.7rem;
-    color: var(--color-gold);
-    background: rgba(255, 198, 41, 0.08);
-    border: 1px solid rgba(255, 198, 41, 0.25);
-    border-radius: 999px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-}
-
-.game-page__score {
-    color: var(--color-gold);
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-}
-
-.game-page__timer-display.is-urgent {
-    color: #ff9a9a;
-    background: rgba(180, 35, 50, 0.13);
-    border-color: rgba(248, 113, 113, 0.4);
-    animation: timer-pulse 1s ease-in-out infinite alternate;
-}
-
-.game-page__timer-display.is-expired {
-    color: var(--text-secondary);
-    animation: none;
 }
 
 .game-page__timeout-error {
@@ -126,12 +36,6 @@
     white-space: nowrap;
 }
 
-@keyframes timer-pulse {
-    to {
-        box-shadow: 0 0 14px rgba(248, 113, 113, 0.22);
-    }
-}
-
 /* ---------- Layout ---------- */
 
 .game-page__content {
@@ -139,12 +43,49 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 28px;
     max-width: 1500px;
-    margin: 36px auto 0;
+    margin: 14px auto 0;
+    transition: grid-template-columns 220ms ease;
+}
+
+.game-page__content--landscape-expanded {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr);
+}
+
+.game-page__content--map-expanded {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+}
+
+.game-page__content--landscape-expanded .game-page__image-container {
+    aspect-ratio: 4 / 3;
+}
+
+.game-page__content--landscape-expanded .game-page__map {
+    height: min(38vh, 340px);
+}
+
+.game-page__content--map-expanded .game-page__image-container {
+    aspect-ratio: 16 / 9;
+}
+
+.game-page__content--map-expanded .game-page__map {
+    height: min(64vh, 560px);
 }
 
 .game-page__section-heading,
 .game-page__map-heading {
     margin-bottom: 18px;
+}
+
+.game-page__panel-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.game-page__panel-heading h1,
+.game-page__panel-heading h2 {
+    flex: 1;
 }
 
 .game-page__section-heading h1,
@@ -485,24 +426,27 @@
     .game-page__map {
         height: 380px;
     }
+
+    .game-page__content--landscape-expanded .game-page__image-container {
+        aspect-ratio: 4 / 3;
+    }
+
+    .game-page__content--landscape-expanded .game-page__map {
+        height: 300px;
+    }
+
+    .game-page__content--map-expanded .game-page__image-container {
+        aspect-ratio: 16 / 9;
+    }
+
+    .game-page__content--map-expanded .game-page__map {
+        height: 500px;
+    }
 }
 
 @media (max-width: 600px) {
     .game-page {
-        padding: 18px 5%;
-    }
-
-    .game-page__header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .game-page__round-info {
-        gap: 14px;
-    }
-
-    .game-page__header-actions {
-        justify-content: flex-start;
+        padding: 4px 5% 18px;
     }
 
     .game-page__section-heading h1,
@@ -514,13 +458,20 @@
         height: 320px;
     }
 
+    .game-page__content--landscape-expanded .game-page__map {
+        height: 260px;
+    }
+
+    .game-page__content--map-expanded .game-page__map {
+        height: 430px;
+    }
+
     .game-page__summary {
         padding: 22px;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .game-page__timer-display,
     .game-page__timer-fill {
         animation: none;
         transition: none;

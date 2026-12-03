@@ -99,3 +99,10 @@ export async function respondToRoomInvitation(invitationId, action) {
     );
     return data;
 }
+
+export async function dismissRoomInvitation(invitationId) {
+    const { data } = await api.post(
+        `/multiplayer/invitations/${invitationId}/dismiss/`
+    );
+    return data;
+}

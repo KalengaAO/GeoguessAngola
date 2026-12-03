@@ -1,6 +1,8 @@
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import GoogleSignInButton from "../GoogleSignInButton/GoogleSignInButton";
 import { useAuth } from "../../../hooks/useAuth";
+import useGoogleSignIn from "../../../hooks/useGoogleSignIn";
 import { useAppForm } from "../../../hooks/useAppForm";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
 import { loginSchema } from "../../../schemas/authSchemas";
@@ -13,6 +15,10 @@ const defaultValues = {
 
 function LoginForm() {
     const { login } = useAuth();
+    const {
+        signInWithGoogle,
+        isLoading: isGoogleSubmitting,
+    } = useGoogleSignIn();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -42,7 +48,7 @@ function LoginForm() {
         <div className="login-page">
             <section className="login">
                 <header className="login__header">
-                    <span className="login__eyebrow">GEOGUESS ANGOLA</span>
+                    <span className="login__eyebrow">GEOGUESS <span className="text-[#ffc629]">ANGOLA</span></span>
                     <p>Inicia sessão para continuares a explorar Angola.</p>
                 </header>
 
@@ -91,6 +97,17 @@ function LoginForm() {
                         {isSubmitting ? "A entrar..." : "Entrar"}
                     </button>
                 </form>
+                <div className="login__social-auth">
+                    <div className="login__divider"><span>ou</span></div>
+                    <GoogleSignInButton
+                        onCredential={signInWithGoogle}
+                        disabled={isSubmitting || isGoogleSubmitting}
+                        text="signin_with"
+                    />
+                    <p className="login__switch">
+                        Ainda não tens conta? <Link to="/register" state={location.state}>Criar conta</Link>
+                    </p>
+                </div>
             </section>
         </div>
     );

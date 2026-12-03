@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import AuthContext from "./authContext";
 import {
     loginUser,
+    loginWithGoogleUser,
     logoutUser,
     getCurrentUser,
     updateCurrentUser,
@@ -29,6 +30,9 @@ export function AuthProvider({ children }) {
         retry: false,
     });
     const loginMutation = useMutation({ mutationFn: loginUser });
+    const googleLoginMutation = useMutation({
+        mutationFn: loginWithGoogleUser,
+    });
     const updateProfileMutation = useMutation({
         mutationFn: updateCurrentUser,
         onSuccess: (updatedUser) => {
@@ -58,9 +62,7 @@ export function AuthProvider({ children }) {
         };
     }, [queryClient]);
 
-    // Autenticar utilizador.
-    async function login(credentials) {
-        const data = await loginMutation.mutateAsync(credentials);
+    async function establishSession(data) {
         const token = getAccessToken();
         setAccessToken(token);
 
@@ -78,6 +80,18 @@ export function AuthProvider({ children }) {
             queryClient.clear();
             throw error;
         }
+    }
+
+    // Autenticar utilizador com username e palavra-passe.
+    async function login(credentials) {
+        const data = await loginMutation.mutateAsync(credentials);
+        return establishSession(data);
+    }
+
+    // Autenticar utilizador com a credencial de ID do Google.
+    async function loginWithGoogle(credential) {
+        const data = await googleLoginMutation.mutateAsync(credential);
+        return establishSession(data);
     }
 
     // Terminar sessão.
@@ -99,6 +113,7 @@ export function AuthProvider({ children }) {
         authError,
         retrySession: userQuery.refetch,
         login,
+        loginWithGoogle,
         logout,
         updateProfile,
     };

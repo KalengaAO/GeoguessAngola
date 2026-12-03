@@ -124,6 +124,39 @@ class AccountApiTests(APITestCase):
         self.assertEqual(friends_response.status_code, 200)
         self.assertEqual(friends_response.data[0]["username"], "friend")
 
+    def test_receiver_can_dismiss_friend_request(self):
+        friend = User.objects.create_user(
+            username="friend",
+            email="friend@example.com",
+            password="Strong-password123",
+        )
+        self.client.force_authenticate(friend)
+        request_response = self.client.post(
+            "/api/account/friends/request/explorer/"
+        )
+        friendship_id = request_response.data["id"]
+
+        requester_response = self.client.post(
+            f"/api/account/friends/{friendship_id}/dismiss/"
+        )
+        self.assertEqual(requester_response.status_code, 403)
+
+        self.client.force_authenticate(self.user)
+        dismiss_response = self.client.post(
+            f"/api/account/friends/{friendship_id}/dismiss/"
+        )
+        self.assertEqual(dismiss_response.status_code, 200)
+        friendship = Friendship.objects.get(pk=friendship_id)
+        self.assertEqual(friendship.status, Friendship.Status.DISMISSED)
+        self.assertIsNotNone(friendship.responded_at)
+
+        pending_response = self.client.get(
+            "/api/account/friends/",
+            {"status": Friendship.Status.PENDING},
+        )
+        self.assertEqual(pending_response.status_code, 200)
+        self.assertEqual(pending_response.data, [])
+
     def test_friendship_can_be_removed_by_either_participant(self):
         friend = User.objects.create_user(
             username="friend",

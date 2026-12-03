@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { toast } from "sonner";
+import useGameEffects from "./useGameEffects";
 
 import {
     getGameStatus,
@@ -23,6 +24,11 @@ function toLocation(latitude, longitude) {
 }
 
 export default function useGameSession(sessionId) {
+    const {
+        playSound,
+        unlockAudio,
+        celebrate,
+    } = useGameEffects();
     const [status, setStatus] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
@@ -43,6 +49,7 @@ export default function useGameSession(sessionId) {
     const advancingRef = useRef(false);
     const timeUpRoundRef = useRef(null);
     const deadlineRef = useRef(null);
+    const lastCountdownBeepRef = useRef(null);
 
     // ---------- Aplicar estado recebido da API ----------
 
@@ -176,6 +183,10 @@ export default function useGameSession(sessionId) {
                     guessed_longitude: guessedLocation?.longitude ?? null,
                 };
 
+                if (!result.timed_out && Number(result.score) >= 4000) {
+                    celebrate("high-score");
+                }
+
                 setRoundResult(normalizedResult);
                 setSelectedLocation(guessedLocation);
                 setResultCountdown(RESULT_DISPLAY_SECONDS);
@@ -230,7 +241,7 @@ export default function useGameSession(sessionId) {
                 setIsSubmitting(false);
             }
         },
-        [round, roundResult]
+        [round, roundResult, celebrate]
     );
 
     // ---------- Submeter palpite ----------
@@ -281,6 +292,12 @@ export default function useGameSession(sessionId) {
             const fresh = await getGameStatus(sessionId);
 
             // 3. Actualiza o estado React.
+            if (
+                fresh.is_finished === true ||
+                fresh.session_status === "completed"
+            ) {
+                celebrate("completion");
+            }
             applyStatus(fresh);
         } catch (error) {
             console.error("Erro ao avançar:", error);
@@ -295,7 +312,7 @@ export default function useGameSession(sessionId) {
             advancingRef.current = false;
             setIsAdvancing(false);
         }
-    }, [sessionId, roundResult, applyStatus]);
+    }, [sessionId, roundResult, applyStatus, celebrate]);
 
     const latestRef = useRef({});
 
@@ -309,6 +326,19 @@ export default function useGameSession(sessionId) {
     // ---------- Temporizador da ronda ----------
 
     const roundId = round?.id;
+
+    useEffect(() => {
+        if (!roundId || roundResult || secondsLeft > 10 || secondsLeft < 0) {
+            if (secondsLeft > 10) lastCountdownBeepRef.current = null;
+            return;
+        }
+
+        const cueKey = `${roundId}:${secondsLeft}`;
+        if (lastCountdownBeepRef.current === cueKey) return;
+
+        lastCountdownBeepRef.current = cueKey;
+        playSound("countdown");
+    }, [roundId, roundResult, secondsLeft, playSound]);
 
     useEffect(() => {
         if (!roundId || roundResult || isFinished) {
@@ -384,6 +414,7 @@ export default function useGameSession(sessionId) {
         isLastRound,
 
         setSelectedLocation,
+        unlockAudio,
         submitGuess,
         goToNextRound,
     };

@@ -85,6 +85,10 @@
     font-size: 0.8rem;
 }
 
+.register__social-auth {
+    margin-top: 1.15rem;
+}
+
 .register button {
     width: 100%;
     padding: 15px;

@@ -41,6 +41,7 @@ class Friendship(models.Model):
         ACCEPTED = "accepted", "Aceite"
         REJECTED = "rejected", "Rejeitado"
         CANCELLED = "cancelled", "Cancelado"
+        DISMISSED = "dismissed", "Dispensado"
 
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -104,6 +104,39 @@
     font-size: 0.85rem;
 }
 
+.friends-invites-dialog__header-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.friends-invites-dialog__clear {
+    padding: 0;
+    color: var(--color-gold);
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-size: 0.8rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+
+.friends-invites-dialog__clear:hover {
+    color: var(--color-white);
+}
+
+.friends-invites-dialog__clear:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+}
+
+.friends-invites-dialog__clear:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .friends-invites-dialog__close {
     display: grid;
     width: 2.25rem;

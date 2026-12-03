@@ -168,13 +168,38 @@ class QuizApiTests(APITestCase):
         self.assertEqual(response.data["session"]["status"], "completed")
         self.assertEqual(response.data["session"]["progress"]["percentage"], 100.0)
 
-    def test_user_cannot_start_two_active_quizzes(self):
+    def test_start_replaces_the_users_existing_active_quiz(self):
         self.client.force_authenticate(self.user)
 
-        self.assertEqual(
-            self.client.post("/api/quiz/sessions/").status_code,
-            201,
+        first_response = self.client.post("/api/quiz/sessions/")
+        previous_session = QuizSession.objects.get(
+            pk=first_response.data["session_id"]
         )
         response = self.client.post("/api/quiz/sessions/")
 
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 201)
+        previous_session.refresh_from_db()
+        self.assertEqual(
+            previous_session.status,
+            QuizSession.Status.COMPLETED,
+        )
+        self.assertIsNotNone(previous_session.ended_at)
+        self.assertNotEqual(
+            response.data["session_id"],
+            previous_session.id,
+        )
+        self.assertEqual(response.data["status"], QuizSession.Status.ACTIVE)
+
+    def test_ending_a_completed_quiz_is_idempotent(self):
+        self.client.force_authenticate(self.user)
+        session = QuizSession.objects.create(
+            user=self.user,
+            status=QuizSession.Status.COMPLETED,
+        )
+
+        response = self.client.post(
+            f"/api/quiz/sessions/{session.id}/end/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], QuizSession.Status.COMPLETED)

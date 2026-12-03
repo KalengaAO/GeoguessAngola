@@ -32,8 +32,13 @@ let refreshPromise = null;
 api.interceptors.request.use(
     (config) => {
         const accessToken = getAccessToken();
+        const url = config.url ?? "";
+        const isPublicAuthenticationRequest =
+            url.includes("/login/") ||
+            url.includes("/register/") ||
+            url.includes("/account/google/");
 
-        if (accessToken) {
+        if (accessToken && !isPublicAuthenticationRequest) {
             config.headers.Authorization = `Bearer ${accessToken}`;
         }
 
@@ -60,7 +65,11 @@ api.interceptors.response.use(
         // Não tentar renovar tokens em pedidos de autenticação.
         const url = originalRequest.url ?? "";
 
-        if (url.includes("/login/") || url.includes("/register/")) {
+        if (
+            url.includes("/login/") ||
+            url.includes("/register/") ||
+            url.includes("/account/google/")
+        ) {
             return Promise.reject(error);
         }
 
