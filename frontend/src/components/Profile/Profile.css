@@ -1,0 +1,115 @@
+
+/* =========================================
+   PROFILE PAGE
+========================================= */
+
+
+.profile-page {
+    position: relative;
+    isolation: isolate;
+    min-height: 100vh;
+    width: 100%;
+    color: var(--color-white);
+    background: var(--color-black);
+}
+
+/* Camada da imagem de fundo */
+.profile-page::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+
+    background-color: linear-gradient(
+            135deg,
+            var(--color-black) 0%,
+            var(--color-dark-red) 55%,
+            var(--color-black) 100%
+        );
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    filter: brightness(0) invert(1);
+    opacity: 0.12;
+    pointer-events: none;
+}
+
+/* =========================================
+   DASHBOARD LAYOUT
+========================================= */
+
+.profile-dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 2rem;
+
+    width: min(1500px, 94%);
+    margin: 0 auto;
+    padding: 2.5rem 0 4rem;
+}
+
+.profile-dashboard__main {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    min-width: 0;
+}
+
+.profile-dashboard__sidebar {
+    width: 100%;
+    min-width: 0;
+    align-self: start;
+}
+
+/* =========================================
+   LEGACY PROFILE CARD
+   Mantém compatibilidade com os estilos
+   existentes enquanto adaptamos a Sidebar.
+========================================= */
+
+.profile-dashboard__sidebar .profile {
+    width: 100%;
+    max-width: none;
+    padding: 28px 22px;
+    margin: 0;
+}
+
+/* =========================================
+   RESPONSIVE LAYOUT
+========================================= */
+
+@media (max-width: 1000px) {
+    .profile-dashboard {
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: 1.25rem;
+    }
+}
+
+@media (max-width: 760px) {
+    .profile-page {
+        background-attachment: scroll;
+    }
+
+    .profile-dashboard {
+        grid-template-columns: 1fr;
+        width: 92%;
+        padding: 1.5rem 0 3rem;
+    }
+
+    .profile-dashboard__sidebar {
+        max-width: 500px;
+        margin: 0 auto;
+    }
+}
+
+@media (max-width: 480px) {
+    .profile-dashboard {
+        width: 94%;
+        gap: 1.5rem;
+    }
+
+    .profile-dashboard__sidebar .profile {
+        padding: 24px 18px;
+    }
+}
